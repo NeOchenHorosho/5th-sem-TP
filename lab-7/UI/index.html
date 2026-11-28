@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <title>АИС «Почта» — система учёта и доставки отправлений</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#home">
+        <span class="brand-text">
+          <strong>АИС «Почта»</strong>
+          <small>Портал почтовых отправлений</small>
+        </span>
+      </a>
+
+      <nav class="main-nav" aria-label="Основное меню">
+        <ul>
+          <li><a href="#home" data-nav="home">Главная</a></li>
+          <li><a href="#order-new" data-nav="order-new">Оформить отправление</a></li>
+          <li><a href="#orders" data-nav="orders">Отправления</a></li>
+          <li><a href="#courier" data-nav="courier" hidden>Доставка (Курьер)</a></li>
+          <li><a href="#analytics" data-nav="analytics" hidden>Аналитика</a></li>
+          <li><a href="#admin" data-nav="admin" hidden>Пользователи</a></li>
+        </ul>
+      </nav>
+
+      <div class="header-actions"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="toast-region" class="toast-region" aria-live="polite"></div>
+
+    <section id="home" class="screen" aria-labelledby="home-title">
+      <div class="hero">
+        <p class="hero-kicker">Вариант 36 · АИС «Почта»</p>
+        <h1 id="home-title">Портал почтовых отправлений</h1>
+        <p id="home-role-summary">Оформите заявку онлайн, отследите посылку по трек-номеру, управляйте курьерской доставкой и формируйте отчёты по корреспонденции.</p>
+        <div class="hero-actions" id="home-hero-actions">
+          <a class="btn btn-primary" href="#order-new" data-home-cta="order-new">Оформить отправление</a>
+          <a class="btn btn-secondary" href="#orders" data-home-cta="orders">Найти отправление</a>
+          <a class="btn btn-primary" href="#courier" data-home-cta="courier" hidden>Маршрутный лист курьера</a>
+          <a class="btn btn-primary" href="#analytics" data-home-cta="analytics" hidden>Открыть аналитику</a>
+          <a class="btn btn-secondary" href="#login" data-home-cta="login">Войти в аккаунт</a>
+        </div>
+      </div>
+
+      <div class="cards" id="home-cards">
+        <article class="card" data-card="order-new">
+          <h2>Оформить заявку</h2>
+          <p class="muted">Электронная форма с автоматическим расчётом стоимости и присвоением трек-номера.</p>
+          <a class="card-link" href="#order-new">Перейти к форме →</a>
+        </article>
+        <article class="card" data-card="orders">
+          <h2>Отследить отправление</h2>
+          <p class="muted">Поиск по трек-номеру, фильтры по статусу, типу и дате, сортировка и постраничная загрузка.</p>
+          <a class="card-link" href="#orders">Открыть список →</a>
+        </article>
+        <article class="card" data-card="courier" hidden>
+          <h2>Курьерская доставка</h2>
+          <p class="muted">Получение заказов в работу, фиксация предварительного звонка, приём оплаты и отметка вручения.</p>
+          <a class="card-link" href="#courier">Открыть маршрут →</a>
+        </article>
+        <article class="card" data-card="analytics" hidden>
+          <h2>Аналитика</h2>
+          <p class="muted">Четыре сводных показателя по корреспонденции за период, динамика, экспорт и 10-летний архив.</p>
+          <a class="card-link" href="#analytics">Смотреть отчёт →</a>
+        </article>
+        <article class="card" data-card="admin" hidden>
+          <h2>Пользователи</h2>
+          <p class="muted">Управление учётными записями клиентов, операторов, курьеров и руководителей.</p>
+          <a class="card-link" href="#admin">Управление →</a>
+        </article>
+      </div>
+
+      <section class="panel" aria-labelledby="map-title">
+        <h2 id="map-title">Возможности ролей и навигация</h2>
+        <p class="muted">Доступные разделы и действия зависят от авторизованной роли в системе. Все изменения сохраняются в <code>localStorage</code>.</p>
+        <ul class="screen-map">
+          <li><strong>Клиент</strong> — оформление заявок, онлайн-оплата, просмотр своих отправлений, редактирование и отмена новых заявок.</li>
+          <li><strong>Курьер</strong> — <a href="#courier">маршрутный лист</a>: получение свободных курьерских заказов, звонок клиенту, оплата через переносную кассу (mPOS) и отметка доставки.</li>
+          <li><strong>Оператор отделения</strong> — приём отправлений в ОПС, отправка SMS-уведомлений о прибытии, выдача, редактирование и аннулирование заказов.</li>
+          <li><strong>Руководитель</strong> — <a href="#analytics">аналитический отчёт</a> по 4 метрикам с экспортом в PDF/Excel, регламентная очистка 10-летнего архива и <a href="#admin">управление пользователями</a>.</li>
+        </ul>
+      </section>
+    </section>
+
+    <section id="login" class="screen" aria-labelledby="login-title">
+      <div class="auth-wrap">
+        <form id="login-form" class="card auth-card" aria-labelledby="login-title" novalidate>
+          <h1 id="login-title">Вход в систему</h1>
+          <p class="muted">Доступ для клиентов и сотрудников организации.</p>
+
+          <div id="login-error" class="form-alert" role="alert" hidden></div>
+
+          <div class="field">
+            <label for="login-email">E-mail или телефон</label>
+            <input id="login-email" name="login" type="text" autocomplete="username" placeholder="name@example.by" required>
+          </div>
+
+          <div class="field">
+            <label for="login-password">Пароль</label>
+            <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="••••••••" required>
+          </div>
+
+          <div class="field">
+            <label for="login-role">Роль</label>
+            <select id="login-role" name="role">
+              <option value="Клиент">Клиент</option>
+              <option value="Оператор отделения">Оператор отделения</option>
+              <option value="Курьер">Курьер</option>
+              <option value="Руководитель">Руководитель</option>
+            </select>
+          </div>
+
+          <label class="radio"><input id="login-remember" type="checkbox" checked> Запомнить меня на этом устройстве</label>
+
+          <div class="form-actions">
+            <button class="btn btn-primary" type="submit">Войти</button>
+            <a class="btn btn-secondary" href="#home">Отмена</a>
+          </div>
+
+          <div class="demo-accounts">
+            <p class="small muted"><strong>Тестовые учётные записи</strong> (нажмите, чтобы подставить данные в форму):</p>
+            <div class="demo-grid" id="demo-accounts-grid">
+              <button type="button" class="btn btn-sm" data-demo-login="ivanov@example.by" data-demo-pass="client123" data-demo-role="Клиент">Клиент (Иванов)</button>
+              <button type="button" class="btn btn-sm" data-demo-login="novikov@proton.by" data-demo-pass="courier123" data-demo-role="Курьер">Курьер (Новиков)</button>
+              <button type="button" class="btn btn-sm" data-demo-login="yasinsky@proton.by" data-demo-pass="operator123" data-demo-role="Оператор отделения">Оператор (Ясинский)</button>
+              <button type="button" class="btn btn-sm" data-demo-login="sokolovsky@proton.by" data-demo-pass="manager123" data-demo-role="Руководитель">Руководитель (Соколовский)</button>
+            </div>
+          </div>
+        </form>
+
+        <p class="muted small">Нет учётной записи? <a href="#order-new">Оформите заявку как гость</a> — регистрация не требуется.</p>
+      </div>
+    </section>
+
+    <section id="order-new" class="screen" aria-labelledby="order-new-title">
+      <div class="page-head">
+        <div>
+          <h1 id="order-new-title">Оформление отправления</h1>
+          <p>Заполните параметры посылки — стоимость пересылки рассчитывается автоматически.</p>
+        </div>
+        <a class="btn btn-secondary btn-sm" href="#orders">К списку отправлений</a>
+      </div>
+
+      <p id="order-new-guest-note" class="note" hidden><strong>Режим гостя:</strong> заявка будет оформлена без привязки к личному кабинету. Сохраните присвоенный трек-номер для отслеживания посылки.</p>
+
+      <form id="order-new-form" class="order-form" aria-label="Форма создания заявки" novalidate>
+        <div id="order-new-error" class="form-alert" role="alert" hidden></div>
+
+        <fieldset>
+          <legend>1. Параметры отправления</legend>
+          <div class="form-grid">
+            <div class="field">
+              <label for="new-type">Тип отправления</label>
+              <select id="new-type" name="type">
+                <option value="Посылка">Посылка</option>
+                <option value="Бандероль">Бандероль</option>
+                <option value="Письмо">Письмо</option>
+                <option value="Экспресс-отправление">Экспресс-отправление</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="new-weight">Вес, кг</label>
+              <input id="new-weight" name="weight" type="number" min="0.1" step="0.1" value="2.4" required>
+            </div>
+            <div class="field">
+              <label for="new-size">Габариты, см</label>
+              <input id="new-size" name="dimensions" type="text" value="40 × 30 × 20" placeholder="40 × 30 × 20" required>
+            </div>
+            <div class="field">
+              <label for="new-value">Объявленная ценность, BYN</label>
+              <input id="new-value" name="declaredValue" type="number" min="0" step="0.01" value="150.00" required>
+            </div>
+            <div class="field full">
+              <label for="new-description">Краткое описание вложения</label>
+              <input id="new-description" name="description" type="text" maxlength="199" placeholder="Например: Посылка с книгами или документами" required>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>2. Отправитель</legend>
+          <div class="form-grid">
+            <div class="field">
+              <label for="new-sender-name">ФИО отправителя</label>
+              <input id="new-sender-name" name="senderName" type="text" placeholder="Иванов Иван Иванович" required>
+            </div>
+            <div class="field">
+              <label for="new-sender-phone">Телефон</label>
+              <input id="new-sender-phone" name="senderPhone" type="tel" placeholder="+375 29 123-45-67" required>
+            </div>
+            <div class="field full">
+              <label for="new-sender-address">Адрес отправления</label>
+              <input id="new-sender-address" name="senderAddress" type="text" placeholder="г. Минск, ул. Ленина, 10, кв. 5" required>
+            </div>
+            <div class="field">
+              <label for="new-sender-index">Почтовый индекс</label>
+              <input id="new-sender-index" name="senderIndex" type="text" inputmode="numeric" maxlength="6" placeholder="220000" required>
+            </div>
+            <div class="field">
+              <label for="new-sender-email">E-mail для уведомлений</label>
+              <input id="new-sender-email" name="senderEmail" type="email" placeholder="name@example.by" required>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>3. Получатель</legend>
+          <div class="form-grid">
+            <div class="field">
+              <label for="new-recipient-name">ФИО получателя</label>
+              <input id="new-recipient-name" name="recipientName" type="text" placeholder="Петрова Анна Сергеевна" required>
+            </div>
+            <div class="field">
+              <label for="new-recipient-phone">Телефон</label>
+              <input id="new-recipient-phone" name="recipientPhone" type="tel" placeholder="+375 29 765-43-21" required>
+            </div>
+            <div class="field full">
+              <label for="new-recipient-address">Адрес получения</label>
+              <input id="new-recipient-address" name="recipientAddress" type="text" placeholder="г. Гомель, ул. Советская, 25, кв. 8" required>
+            </div>
+            <div class="field">
+              <label for="new-recipient-index">Почтовый индекс</label>
+              <input id="new-recipient-index" name="recipientIndex" type="text" inputmode="numeric" maxlength="6" placeholder="246000" required>
+            </div>
+            <div class="field">
+              <label for="new-recipient-email">E-mail для уведомлений</label>
+              <input id="new-recipient-email" name="recipientEmail" type="email" placeholder="name@example.by" required>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>4. Передача, получение и филиал</legend>
+          <div class="form-grid">
+            <div class="field">
+              <p class="field-label">Как передать отправление</p>
+              <div class="radio-row">
+                <label class="radio"><input type="radio" name="handover" value="В отделении связи" checked> В отделении связи</label>
+                <label class="radio"><input type="radio" name="handover" value="Вызвать курьера"> Вызвать курьера</label>
+              </div>
+            </div>
+            <div class="field">
+              <p class="field-label">Как получит адресат</p>
+              <div class="radio-row">
+                <label class="radio"><input type="radio" name="receipt" value="В отделении связи" checked> В отделении связи</label>
+                <label class="radio"><input type="radio" name="receipt" value="Курьером до двери"> Курьером до двери</label>
+              </div>
+            </div>
+            <div class="field">
+              <label for="new-branch">Отделение назначения (ОПС)</label>
+              <select id="new-branch" name="branch">
+                <option value="Минское отделение">Минское отделение</option>
+                <option value="Гомельское отделение">Гомельское отделение</option>
+                <option value="Брестское отделение">Брестское отделение</option>
+                <option value="Витебское отделение">Витебское отделение</option>
+                <option value="Гродненское отделение">Гродненское отделение</option>
+                <option value="Могилёвское отделение">Могилёвское отделение</option>
+              </select>
+            </div>
+          </div>
+          <p class="note"><strong>Вызов и доставка курьером:</strong> перед визитом курьер предварительно звонит по указанному телефону и согласует временное окно.</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>5. Оплата</legend>
+          <div class="radio-row">
+            <label class="radio"><input type="radio" name="payment" value="Наличными при передаче" checked> Наличными при передаче</label>
+            <label class="radio"><input type="radio" name="payment" value="Банковский перевод онлайн"> Банковский перевод онлайн</label>
+            <label class="radio"><input id="new-payment-mpos" type="radio" name="payment" value="Картой через кассу курьера"> Картой через кассу курьера</label>
+          </div>
+          <p id="new-payment-hint" class="note">При выборе банковского перевода откроется платёжный шлюз банка. Оплата картой через переносную кассу доступна только при курьерской передаче или доставке.</p>
+        </fieldset>
+
+        <div class="summary">
+          <div>
+            <span class="muted">Стоимость пересылки</span>
+            <strong id="new-cost-preview">12,50 BYN</strong>
+          </div>
+          <div>
+            <span class="muted">Трек-номер</span>
+            <strong id="new-track-preview">будет присвоен после оформления</strong>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Оформить заявку</button>
+          <button class="btn btn-secondary" type="reset">Сбросить форму</button>
+          <a class="btn btn-secondary" href="#orders">Отмена</a>
+        </div>
+      </form>
+    </section>
+
+    <section id="orders" class="screen" aria-labelledby="orders-title">
+      <div class="page-head">
+        <div>
+          <h1 id="orders-title">Отправления</h1>
+          <p id="orders-subtitle">Поиск, фильтрация и просмотр заказов организации.</p>
+        </div>
+        <a id="orders-add-btn" class="btn btn-primary btn-sm" href="#order-new">+ Новое отправление</a>
+      </div>
+
+      <form id="orders-filter-form" class="filters" aria-label="Фильтры поиска">
+        <div class="field">
+          <label for="f-track">Трек-номер</label>
+          <input id="f-track" name="trackNumber" type="search" placeholder="Введите трек-номер">
+        </div>
+        <div class="field">
+          <label for="f-status">Статус</label>
+          <select id="f-status" name="status">
+            <option value="Все статусы">Все статусы</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="f-type">Тип</label>
+          <select id="f-type" name="type">
+            <option value="Все типы">Все типы</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="f-date">Дата создания</label>
+          <input id="f-date" name="createdAt" type="date">
+        </div>
+        <div class="filter-actions">
+          <button class="btn btn-primary" type="submit">Найти</button>
+          <button class="btn btn-secondary" type="reset">Сбросить</button>
+        </div>
+      </form>
+
+      <div class="sort-bar" role="group" aria-label="Сортировка списка">
+        <span>Сортировать:</span>
+        <button class="btn btn-sm is-active" type="button" data-sort="createdAt">По дате ↓</button>
+        <button class="btn btn-sm" type="button" data-sort="cost">По сумме ↑</button>
+        <button class="btn btn-sm" type="button" data-sort="trackNumber">По трек-номеру</button>
+      </div>
+
+      <ul id="orders-table" class="data-table" aria-label="Список отправлений">
+        <li class="data-row data-head" aria-hidden="true">
+          <span>Трек-номер</span>
+          <span>Получатель</span>
+          <span>Тип</span>
+          <span>Статус</span>
+          <span>Сумма</span>
+          <span>Действия</span>
+        </li>
+      </ul>
+
+      <p id="orders-empty" class="placeholder" hidden>По заданным параметрам отправлений не найдено.</p>
+
+      <div class="list-footer">
+        <p id="orders-count" class="muted small">Показано 0 из 0</p>
+        <button id="orders-load-more" class="btn btn-secondary btn-sm" type="button" hidden>Загрузить ещё 10</button>
+      </div>
+    </section>
+
+    <section id="courier" class="screen" aria-labelledby="courier-title">
+      <div class="page-head">
+        <div>
+          <h1 id="courier-title">Рабочее место курьера</h1>
+          <p>Получение курьерских заказов в маршрутный лист, предварительный звонок, оплата по кассе и отметка вручения.</p>
+        </div>
+        <a class="btn btn-secondary btn-sm" href="#orders">Общий список</a>
+      </div>
+
+      <div id="courier-kpis" class="metrics">
+        <article class="metric">
+          <span class="metric-label">Доступно для получения</span>
+          <strong id="ckpi-available">0</strong>
+          <span class="muted small">свободные курьерские заявки</span>
+        </article>
+        <article class="metric">
+          <span class="metric-label">В работе на смене</span>
+          <strong id="ckpi-mine">0</strong>
+          <span class="muted small">назначены на вас</span>
+        </article>
+        <article class="metric">
+          <span class="metric-label">Завершено вами</span>
+          <strong id="ckpi-completed">0</strong>
+          <span class="muted small">доставлено или возврат</span>
+        </article>
+        <article class="metric">
+          <span class="metric-label">Ожидают оплаты (касса)</span>
+          <strong id="ckpi-unpaid">0</strong>
+          <span class="muted small">наличными или mPOS</span>
+        </article>
+      </div>
+
+      <div id="courier-tabs" class="sort-bar courier-tabs" role="tablist" aria-label="Режимы маршрутного листа">
+        <span>Показать:</span>
+        <button class="btn btn-sm is-active" type="button" data-courier-tab="available">Доступные заказы</button>
+        <button class="btn btn-sm" type="button" data-courier-tab="mine">Мой маршрут</button>
+        <button class="btn btn-sm" type="button" data-courier-tab="completed">Завершённые</button>
+        <button class="btn btn-sm" type="button" data-courier-tab="all_courier">Все курьерские</button>
+      </div>
+
+      <form id="courier-filter-form" class="filters" aria-label="Поиск в маршрутном листе">
+        <div class="field">
+          <label for="cf-track">Трек-номер</label>
+          <input id="cf-track" name="trackNumber" type="search" placeholder="RB1000000...">
+        </div>
+        <div class="field">
+          <label for="cf-address">Адрес / город</label>
+          <input id="cf-address" name="recipientAddress" type="search" placeholder="ул. Советская, Минск...">
+        </div>
+        <div class="filter-actions">
+          <button class="btn btn-primary" type="submit">Найти</button>
+          <button class="btn btn-secondary" type="reset">Сбросить</button>
+        </div>
+      </form>
+
+      <ul id="courier-table" class="data-table courier-table" aria-label="Маршрутный лист курьера">
+        <li class="data-row data-head" aria-hidden="true">
+          <span>Трек-номер</span>
+          <span>Адресат и адрес</span>
+          <span>Оплата</span>
+          <span>Статус</span>
+          <span>Сумма</span>
+          <span>Действия курьера</span>
+        </li>
+      </ul>
+
+      <p id="courier-empty" class="placeholder" hidden>В этой вкладке нет курьерских заказов.</p>
+
+      <div class="list-footer">
+        <p id="courier-count" class="muted small">Показано 0 из 0</p>
+        <button id="courier-load-more" class="btn btn-secondary btn-sm" type="button" hidden>Загрузить ещё 10</button>
+      </div>
+    </section>
+
+    <section id="order-view" class="screen" aria-labelledby="order-view-title">
+      <nav class="breadcrumbs" aria-label="Хлебные крошки">
+        <a href="#home">Главная</a> <span>/</span>
+        <a href="#orders">Отправления</a> <span>/</span>
+        <span id="order-view-crumb">—</span>
+      </nav>
+
+      <div class="page-head">
+        <div>
+          <h1 id="order-view-title">Карточка отправления</h1>
+          <p id="order-view-subtitle">Данные загружаются из модели</p>
+        </div>
+        <div class="page-actions" id="order-view-actions">
+          <a class="btn btn-secondary btn-sm" href="#orders">← К списку</a>
+          <a class="btn btn-secondary btn-sm" href="#courier" data-order-action="back-courier" hidden>← К маршруту</a>
+          <button class="btn btn-secondary btn-sm" type="button" data-order-action="receipt">Квитанция / QR</button>
+          <a class="btn btn-secondary btn-sm" href="#order-edit" data-order-action="edit">Редактировать</a>
+          <a class="btn btn-danger btn-sm" href="#delete" data-order-action="delete">Удалить</a>
+        </div>
+      </div>
+
+      <section id="order-role-panel" class="panel role-action-panel" hidden>
+        <h2 id="order-role-panel-title">Действия по отправлению</h2>
+        <p id="order-role-panel-desc" class="muted small"></p>
+        <div id="order-role-panel-buttons" class="form-actions"></div>
+      </section>
+
+      <div class="detail-grid">
+        <section class="card" aria-labelledby="order-details-title">
+          <h2 id="order-details-title">Параметры отправления</h2>
+          <dl class="details">
+            <div><dt>Тип</dt><dd data-field="type">—</dd></div>
+            <div><dt>Вес</dt><dd data-field="weight">—</dd></div>
+            <div><dt>Габариты</dt><dd data-field="dimensions">—</dd></div>
+            <div><dt>Объявленная ценность</dt><dd data-field="declaredValue">—</dd></div>
+            <div><dt>Отправитель</dt><dd data-field="senderName">—</dd></div>
+            <div><dt>Телефон отправителя</dt><dd data-field="senderPhone">—</dd></div>
+            <div class="full"><dt>Адрес отправки</dt><dd data-field="senderAddress">—</dd></div>
+            <div><dt>Получатель</dt><dd data-field="recipientName">—</dd></div>
+            <div><dt>Телефон получателя</dt><dd data-field="recipientPhone">—</dd></div>
+            <div class="full"><dt>Адрес получения</dt><dd data-field="recipientAddress">—</dd></div>
+            <div><dt>Передача / Получение</dt><dd data-field="deliveryMethod">—</dd></div>
+            <div><dt>Отделение (ОПС)</dt><dd data-field="branch">—</dd></div>
+            <div><dt>Оплата</dt><dd data-field="payment">—</dd></div>
+            <div><dt>Стоимость</dt><dd data-field="cost">—</dd></div>
+            <div><dt>Курьер</dt><dd data-field="courier">—</dd></div>
+            <div><dt>Звонок / SMS</dt><dd data-field="notifications">—</dd></div>
+          </dl>
+        </section>
+
+        <section class="card" aria-labelledby="order-history-title">
+          <h2 id="order-history-title">История статусов</h2>
+          <ol id="order-history" class="timeline"></ol>
+        </section>
+      </div>
+    </section>
+
+    <section id="order-edit" class="screen" aria-labelledby="order-edit-title">
+      <nav class="breadcrumbs" aria-label="Хлебные крошки">
+        <a href="#orders">Отправления</a> <span>/</span>
+        <a href="#order-view">Карточка</a> <span>/</span>
+        <span>Редактирование</span>
+      </nav>
+
+      <div class="page-head">
+        <div>
+          <h1 id="order-edit-title">Редактирование отправления</h1>
+          <p id="order-edit-subtitle">Изменения сохраняются в журнале аудита и localStorage.</p>
+        </div>
+        <a class="btn btn-secondary btn-sm" href="#order-view">← К карточке</a>
+      </div>
+
+      <form id="order-edit-form" class="order-form" aria-label="Форма редактирования заявки" novalidate>
+        <div id="order-edit-error" class="form-alert" role="alert" hidden></div>
+
+        <fieldset>
+          <legend>1. Параметры отправления</legend>
+          <div class="form-grid">
+            <div class="field">
+              <label for="edit-type">Тип отправления</label>
+              <select id="edit-type" name="type">
+                <option value="Посылка">Посылка</option>
+                <option value="Бандероль">Бандероль</option>
+                <option value="Письмо">Письмо</option>
+                <option value="Экспресс-отправление">Экспресс-отправление</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="edit-weight">Вес, кг</label>
+              <input id="edit-weight" name="weight" type="number" min="0.1" step="0.1" required>
+            </div>
+            <div class="field">
+              <label for="edit-size">Габариты, см</label>
+              <input id="edit-size" name="dimensions" type="text" required>
+            </div>
+            <div class="field">
+              <label for="edit-value">Объявленная ценность, BYN</label>
+              <input id="edit-value" name="declaredValue" type="number" min="0" step="0.01" required>
+            </div>
+            <div class="field full">
+              <label for="edit-description">Описание</label>
+              <input id="edit-description" name="description" type="text" maxlength="199" required>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>2. Получатель</legend>
+          <div class="form-grid">
+            <div class="field">
+              <label for="edit-recipient-name">ФИО получателя</label>
+              <input id="edit-recipient-name" name="recipientName" type="text" required>
+            </div>
+            <div class="field">
+              <label for="edit-recipient-phone">Телефон</label>
+              <input id="edit-recipient-phone" name="recipientPhone" type="tel" required>
+            </div>
+            <div class="field full">
+              <label for="edit-recipient-address">Адрес получения</label>
+              <input id="edit-recipient-address" name="recipientAddress" type="text" required>
+            </div>
+            <div class="field">
+              <label for="edit-recipient-index">Почтовый индекс</label>
+              <input id="edit-recipient-index" name="recipientIndex" type="text" inputmode="numeric" maxlength="6" required>
+            </div>
+            <div class="field">
+              <label for="edit-recipient-email">E-mail для уведомлений</label>
+              <input id="edit-recipient-email" name="recipientEmail" type="email" placeholder="name@example.by" required>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>3. Доставка, статус и оплата</legend>
+          <div class="form-grid">
+            <div class="field">
+              <label for="edit-delivery">Способ получения</label>
+              <select id="edit-delivery" name="deliveryMethod">
+                <option value="Курьером до двери">Курьером до двери</option>
+                <option value="В отделении связи">В отделении связи</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="edit-payment">Способ оплаты</label>
+              <select id="edit-payment" name="paymentMethod">
+                <option value="Банковский перевод онлайн">Банковский перевод онлайн</option>
+                <option value="Наличными при передаче">Наличными при передаче</option>
+                <option value="Картой через кассу курьера">Картой через кассу курьера</option>
+              </select>
+            </div>
+            <div class="field" id="edit-status-wrap">
+              <label for="edit-status">Статус (доступно оператору)</label>
+              <select id="edit-status" name="status">
+                <option value="Заявка создана">Заявка создана</option>
+                <option value="В пути">В пути</option>
+                <option value="Готов к выдаче">Готов к выдаче</option>
+                <option value="Доставлено">Доставлено</option>
+                <option value="Возврат отправителю">Возврат отправителю</option>
+              </select>
+            </div>
+            <div class="field" id="edit-branch-wrap">
+              <label for="edit-branch">Отделение (ОПС)</label>
+              <select id="edit-branch" name="branch">
+                <option value="Минское отделение">Минское отделение</option>
+                <option value="Гомельское отделение">Гомельское отделение</option>
+                <option value="Брестское отделение">Брестское отделение</option>
+                <option value="Витебское отделение">Витебское отделение</option>
+                <option value="Гродненское отделение">Гродненское отделение</option>
+                <option value="Могилёвское отделение">Могилёвское отделение</option>
+              </select>
+            </div>
+          </div>
+        </fieldset>
+
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Сохранить изменения</button>
+          <a class="btn btn-secondary" href="#order-view">Отмена</a>
+        </div>
+      </form>
+    </section>
+
+    <section id="delete" class="screen" aria-labelledby="delete-title">
+      <div class="page-head">
+        <div>
+          <h1 id="delete-title">Подтверждение удаления</h1>
+          <p>Действие нельзя отменить.</p>
+        </div>
+      </div>
+
+      <form id="delete-form" class="card confirm-card">
+        <p class="confirm-icon" aria-hidden="true">!</p>
+        <h2 id="delete-heading">Удалить запись?</h2>
+        <p id="delete-text" class="muted">Запись будет удалена из активного списка и локального хранилища.</p>
+        <div class="form-actions">
+          <button class="btn btn-danger" type="submit">Удалить</button>
+          <button class="btn btn-secondary" type="button" id="delete-cancel-btn">Отмена</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="analytics" class="screen" aria-labelledby="analytics-title">
+      <div class="page-head">
+        <div>
+          <h1 id="analytics-title">Аналитическая отчётность</h1>
+          <p>Доступно руководителю организации. Показатели рассчитываются по данным модели в <code>localStorage</code>.</p>
+        </div>
+      </div>
+
+      <form id="analytics-form" class="filters" aria-label="Параметры отчёта">
+        <div class="field">
+          <label for="a-from">Период с</label>
+          <input id="a-from" name="dateFrom" type="date" value="2026-01-01">
+        </div>
+        <div class="field">
+          <label for="a-to">по</label>
+          <input id="a-to" name="dateTo" type="date" value="2026-12-31">
+        </div>
+        <div class="field">
+          <label for="a-branch">Филиал</label>
+          <select id="a-branch" name="branch">
+            <option value="Вся организация">Вся организация</option>
+            <option value="Минское отделение">Минское отделение</option>
+            <option value="Гомельское отделение">Гомельское отделение</option>
+            <option value="Брестское отделение">Брестское отделение</option>
+            <option value="Витебское отделение">Витебское отделение</option>
+            <option value="Гродненское отделение">Гродненское отделение</option>
+            <option value="Могилёвское отделение">Могилёвское отделение</option>
+          </select>
+        </div>
+        <div class="filter-actions">
+          <button class="btn btn-primary" type="submit">Построить отчёт</button>
+          <button class="btn btn-secondary" type="reset">Сбросить</button>
+        </div>
+      </form>
+
+      <div id="analytics-print-area">
+        <div class="metrics">
+          <article class="metric">
+            <span class="metric-label">Пришло корреспонденции</span>
+            <strong id="metric-arrived">0</strong>
+            <span class="muted small">поступило в сеть за период</span>
+          </article>
+          <article class="metric">
+            <span class="metric-label">Отправлено корреспонденции</span>
+            <strong id="metric-sent">0</strong>
+            <span class="muted small">успешно вручено адресатам</span>
+          </article>
+          <article class="metric">
+            <span class="metric-label">Возвращено отправителям</span>
+            <strong id="metric-returned">0</strong>
+            <span class="muted small">по истечении срока или отказе</span>
+          </article>
+          <article class="metric">
+            <span class="metric-label">Невостребовано</span>
+            <strong id="metric-unclaimed">0</strong>
+            <span class="muted small">ожидает получения в ОПС</span>
+          </article>
+        </div>
+
+        <p id="analytics-revenue" class="muted small"></p>
+
+        <section class="card chart-card" aria-labelledby="chart-title">
+          <h2 id="chart-title">Динамика обработанной корреспонденции</h2>
+          <div id="analytics-chart" class="chart" role="img" aria-label="Столбчатая диаграмма динамики корреспонденции"></div>
+        </section>
+      </div>
+
+      <div class="page-actions">
+        <button id="btn-export-pdf" class="btn btn-secondary" type="button">Экспорт в PDF</button>
+        <button id="btn-export-excel" class="btn btn-secondary" type="button">Экспорт в Excel (CSV)</button>
+      </div>
+
+      <section class="panel" aria-labelledby="archive-title">
+        <h2 id="archive-title">Регламентное хранение (10 лет) и очистка</h2>
+        <p id="archive-info" class="muted small">Завершённые заказы старше 10 лет подлежат автоматической утилизации согласно регламенту.</p>
+        <div class="form-actions">
+          <button id="btn-purge-archive" class="btn btn-secondary btn-sm" type="button">Удалить заказы старше 10 лет</button>
+        </div>
+      </section>
+    </section>
+
+    <section id="admin" class="screen" aria-labelledby="admin-title">
+      <div class="page-head">
+        <div>
+          <h1 id="admin-title">Пользователи</h1>
+          <p>Управление учётными записями клиентов и сотрудников организации.</p>
+        </div>
+      </div>
+
+      <section class="card" aria-labelledby="user-form-title">
+        <h2 id="user-form-title">Добавить пользователя</h2>
+        <form id="user-form" aria-label="Форма управления пользователем" novalidate>
+          <div id="user-form-error" class="form-alert" role="alert" hidden></div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="user-name">ФИО</label>
+              <input id="user-name" name="name" type="text" placeholder="Иванов Пётр Сергеевич" required>
+            </div>
+            <div class="field">
+              <label for="user-email">E-mail</label>
+              <input id="user-email" name="email" type="email" placeholder="name@example.by" required>
+            </div>
+            <div class="field">
+              <label for="user-phone">Телефон</label>
+              <input id="user-phone" name="phone" type="tel" placeholder="+375 29 000-00-00">
+            </div>
+            <div class="field">
+              <label for="user-role">Роль</label>
+              <select id="user-role" name="role">
+                <option value="Клиент">Клиент</option>
+                <option value="Оператор отделения">Оператор отделения</option>
+                <option value="Курьер">Курьер</option>
+                <option value="Руководитель">Руководитель</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="user-password">Пароль</label>
+              <input id="user-password" name="password" type="password" placeholder="Минимум 8 символов">
+            </div>
+            <div class="field">
+              <label for="user-status">Статус</label>
+              <select id="user-status" name="status">
+                <option value="Активен">Активен</option>
+                <option value="Заблокирован">Заблокирован</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button id="user-submit-btn" class="btn btn-primary" type="submit">Добавить</button>
+            <button class="btn btn-secondary" type="reset">Очистить</button>
+          </div>
+        </form>
+        <p class="note"><strong>Режим редактирования:</strong> кнопка «Изменить» в списке ниже заполняет поля формы текущими данными пользователя.</p>
+      </section>
+
+      <section class="card" aria-labelledby="user-list-title">
+        <h2 id="user-list-title">Список пользователей</h2>
+        <ul id="user-table" class="data-table user-table" aria-label="Список пользователей">
+          <li class="data-row data-head" aria-hidden="true">
+            <span>ФИО</span>
+            <span>Роль</span>
+            <span>E-mail</span>
+            <span>Статус</span>
+            <span>Действия</span>
+          </li>
+        </ul>
+      </section>
+    </section>
+
+    <section id="error" class="screen" aria-labelledby="error-title">
+      <div class="error-card">
+        <p id="error-code" class="error-code">404</p>
+        <h1 id="error-title">Страница не найдена</h1>
+        <p id="error-message" class="muted">Возможно, адрес указан неверно или запись была удалена. Проверьте ссылку и попробуйте снова.</p>
+        <div id="error-actions" class="form-actions">
+          <a class="btn btn-primary" href="#home">На главную</a>
+          <a class="btn btn-secondary" href="#orders">К списку отправлений</a>
+          <a class="btn btn-secondary" href="#login" id="error-login-link" hidden>Войти в систему</a>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <div id="app-modal" class="modal-backdrop" hidden>
+    <div class="modal-card card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <h2 id="modal-title">Операция</h2>
+        <button type="button" class="btn btn-sm" data-modal-close aria-label="Закрыть">✕</button>
+      </div>
+      <form id="modal-form" novalidate>
+        <div id="modal-error" class="form-alert" role="alert" hidden></div>
+        <div id="modal-body" class="modal-body"></div>
+        <div id="modal-actions" class="form-actions"></div>
+      </form>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <p class="footer-brand">АИС «Почта»</p>
+        <p>Автоматизированная система учёта и перевозки почтовых отправлений.</p>
+      </div>
+      <nav aria-label="Ссылки в подвале">
+        <ul class="footer-links">
+          <li><a href="#home">Главная</a></li>
+          <li><a href="#orders">Отправления</a></li>
+          <li><a href="#courier" data-nav="courier" hidden>Доставка (Курьер)</a></li>
+          <li><a href="#analytics" data-nav="analytics" hidden>Аналитика</a></li>
+          <li><a href="#login" data-footer-auth>Вход</a></li>
+          <li><a href="#error">Пример ошибки 404</a></li>
+        </ul>
+      </nav>
+      <div>
+        <p>© 2026 АИС «Почта».</p>
+        <p class="footer-note">Данные сохраняются локально в браузере (localStorage).</p>
+      </div>
+    </div>
+  </footer>
+
+  <script src="model.js"></script>
+  <script src="script.js"></script>
+  <script src="controller.js"></script>
+</body>
+</html>

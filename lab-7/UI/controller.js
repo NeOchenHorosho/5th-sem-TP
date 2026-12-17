@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const SESSION_STORAGE_KEY = 'ais_post_session_v2';
+  const SESSION_STORAGE_KEY = 'ais_post_session_v3';
   const VALID_SCREENS = [
     'home',
     'login',
@@ -116,7 +116,6 @@
           if (!btn) return;
           document.getElementById('login-email').value = btn.dataset.demoLogin;
           document.getElementById('login-password').value = btn.dataset.demoPass;
-          document.getElementById('login-role').value = btn.dataset.demoRole;
           this._view.clearFormError('login-error');
         });
       }
@@ -336,12 +335,31 @@
         return;
       }
 
+      const publicScreens = ['home', 'login', 'error'];
+      if (!user && !publicScreens.includes(screen)) {
+        this._view.renderError(
+          401,
+          'Требуется авторизация',
+          'Неавторизованным пользователям запрещён доступ к информации об отправлениях, перевозках и учётных записях. Пожалуйста, войдите в систему.',
+          true
+        );
+        return;
+      }
+
       if (screen === 'courier' && role !== 'Курьер') {
         this._view.renderError(
           403,
           'Доступ ограничен',
-          'Рабочее место курьера доступно только пользователям с ролью «Курьер».',
-          !user
+          'Маршрутный лист курьера доступен только пользователям с ролью «Курьер».'
+        );
+        return;
+      }
+
+      if (screen === 'orders' && role === 'Курьер') {
+        this._view.renderError(
+          403,
+          'Доступ ограничен',
+          'Для работы с курьерскими заказами используйте раздел «Маршрутный лист».'
         );
         return;
       }
@@ -350,8 +368,7 @@
         this._view.renderError(
           403,
           'Доступ ограничен',
-          'Данный раздел доступен только пользователям с ролью «Руководитель».',
-          !user
+          'Данный раздел доступен только пользователям с ролью «Руководитель».'
         );
         return;
       }
@@ -360,21 +377,31 @@
         this._view.renderError(
           403,
           'Операция недоступна',
-          `Для роли «${role}» оформление новых заявок отключено. Обратитесь к оператору или войдите как клиент.`
+          `Для роли «${role}» оформление новых заявок отключено.`
         );
         return;
       }
 
       if (screen === 'order-view') {
         let id = this._view.getCurrentOrderId();
-        if (!id || !this._orders.getObj(id)) {
-          const first = this._orders.getObjs(0, 1, this._view._buildOrdersQuery())[0];
+        let obj = id ? this._orders.getObj(id) : null;
+        if (!obj) {
+          const fallbackFilter = role === 'Курьер'
+            ? { courierScope: 'all_courier', courierNameFilter: user.name }
+            : this._view._buildOrdersQuery();
+          const first = this._orders.getObjs(0, 1, fallbackFilter)[0];
           id = first ? first.id : null;
+          obj = first || null;
         }
-        if (!id || !this._view.renderDetail(id)) {
-          this._view.renderError(404, 'Отправление не найдено', 'Запрашиваемое отправление не найдено или было удалено.');
+        if (!obj) {
+          this._view.renderError(404, 'Отправление не найдено', 'Доступных отправлений для просмотра не найдено.');
           return;
         }
+        if (!this._view.canViewOrder(obj)) {
+          this._view.renderError(403, 'Доступ запрещён', 'У вас нет прав для просмотра информации по данному отправлению.');
+          return;
+        }
+        this._view.renderDetail(id);
       }
 
       if (screen === 'order-edit') {
@@ -388,8 +415,7 @@
           this._view.renderError(
             403,
             'Редактирование запрещено',
-            'Редактировать отправление может оператор отделения либо клиент для своей заявки со статусом «Заявка создана».',
-            !user
+            'Редактировать отправление может оператор отделения (до завершения заказа) либо клиент для своей заявки со статусом «Заявка создана».'
           );
           return;
         }
@@ -405,7 +431,7 @@
             this._deleteReturnScreen = 'order-view';
             this._view.prepareDeleteOrder(fallbackId);
           } else {
-            this._view.renderError(403, 'Удаление недоступно', 'Выберите запись, доступную для удаления.', !user);
+            this._view.renderError(403, 'Удаление недоступно', 'Выберите запись, доступную для удаления.');
             return;
           }
         }
@@ -419,7 +445,6 @@
       this._view.clearFormError('login-error');
       const login = document.getElementById('login-email').value.trim();
       const password = document.getElementById('login-password').value;
-      const role = document.getElementById('login-role').value;
       const remember = document.getElementById('login-remember').checked;
 
       if (!login || !password) {
@@ -427,7 +452,7 @@
         return;
       }
 
-      const result = this._users.authenticate(login, password, role);
+      const result = this._users.authenticate(login, password);
       if (!result.ok) {
         this._view.showFormError('login-error', result.error);
         return;
@@ -489,6 +514,11 @@
     _onCreateOrderSubmit(event) {
       event.preventDefault();
       this._view.clearFormError('order-new-error');
+      const currentUser = this._view.getUser();
+      if (!currentUser || (currentUser.role !== 'Клиент' && currentUser.role !== 'Оператор отделения')) {
+        this._view.showFormError('order-new-error', 'Недостаточно прав для оформления отправления.');
+        return;
+      }
       const form = event.currentTarget;
 
       const type = document.getElementById('new-type').value;
@@ -542,7 +572,6 @@
         handover: handoverMethod,
         receipt: deliveryMethod
       });
-      const currentUser = this._view.getUser();
       const now = new Date();
       const newOrder = {
         id: this._orders.generateNextId(),
@@ -796,27 +825,36 @@
     _executeOrderWorkflowAction(action, id) {
       const obj = this._orders.getObj(id);
       const user = this._view.getUser();
-      if (!obj || !user) return;
+      if (!obj || !user || !this._view.canViewOrder(obj)) return;
 
       const history = Array.isArray(obj.history) ? obj.history.slice() : [];
       const now = new Date();
 
       if (user.role === 'Курьер') {
+        const isFinished = obj.status === 'Доставлено' || obj.status === 'Возврат отправителю';
         if (action === 'courier-claim') {
-          if (obj.courierName) {
-            this._view.showToast('Заказ уже закреплён за курьером.', 'error');
+          if (!this._view._isCourierAvailable(obj)) {
+            this._view.showToast('Заказ недоступен для взятия в маршрутный лист.', 'error');
             return;
           }
-          const nextStatus = obj.status === 'Заявка создана' ? 'В пути' : obj.status;
+          const isPickup = obj.handoverMethod === 'Вызвать курьера' && obj.status === 'Заявка создана';
+          const nextStatus = isPickup ? 'В пути' : obj.status;
           history.push({
             status: nextStatus,
             at: now,
             actor: user.name,
-            note: 'Курьер принял заказ в маршрутный лист'
+            note: isPickup
+              ? 'Курьер принял заказ на забор у отправителя'
+              : 'Курьер принял заказ в маршрутный лист для доставки'
           });
           this._orders.editObj(id, { courierName: user.name, status: nextStatus, history });
           this._view.renderAll();
           this._view.showToast(`Заказ ${obj.trackNumber} добавлен в ваш маршрутный лист.`);
+          return;
+        }
+
+        if (isFinished || obj.courierName !== user.name) {
+          this._view.showToast('Действие доступно только для активных заказов вашего маршрута.', 'error');
           return;
         }
 
@@ -848,9 +886,9 @@
             status: 'Готов к выдаче',
             at: now,
             actor: user.name,
-            note: 'Неудачная попытка вручения: адресат отсутствует по адресу, передано в ОПС'
+            note: 'Неудачная попытка вручения: адресат отсутствует по адресу, отправление передано в ОПС'
           });
-          this._orders.editObj(id, { status: 'Готов к выдаче', history });
+          this._orders.editObj(id, { status: 'Готов к выдаче', courierName: '', courierCalled: false, history });
           this._view.renderAll();
           this._view.showToast(`Зафиксирована неудачная попытка вручения по ${obj.trackNumber}.`);
           return;
@@ -864,6 +902,7 @@
 
       if (user.role === 'Оператор отделения') {
         if (action === 'operator-accept') {
+          if (obj.status !== 'Заявка создана') return;
           const patch = { status: 'В пути' };
           let note = 'Принято оператором в отделении связи и направлено по маршруту';
           if (obj.paymentMethod === 'Наличными при передаче' && obj.paymentStatus !== 'Оплачено') {
@@ -880,6 +919,7 @@
         }
 
         if (action === 'operator-arrived') {
+          if (obj.status !== 'В пути') return;
           history.push({
             status: 'Готов к выдаче',
             at: now,
@@ -893,6 +933,7 @@
         }
 
         if (action === 'operator-issue') {
+          if (obj.status !== 'Готов к выдаче') return;
           const patch = {
             status: 'Доставлено',
             deliveredAt: now,
@@ -913,12 +954,17 @@
         }
 
         if (action === 'operator-return') {
+          if (obj.status !== 'Готов к выдаче') return;
           this._openReturnReasonModal(obj, 'Оператор');
           return;
         }
       }
 
       if (user.role === 'Клиент' && action === 'client-pay') {
+        if (!this._view._isClientOwner(obj)) {
+          this._view.showToast('Оплатить онлайн может только отправитель заказа.', 'error');
+          return;
+        }
         this._openOnlinePaymentModal(obj, false);
       }
     }
@@ -1074,6 +1120,14 @@
       p.textContent = `Подтвердите вручение отправления ${order.trackNumber} получателю ${order.recipientName}.`;
 
       const nodes = [p];
+      const callLabel = document.createElement('label');
+      callLabel.className = 'radio';
+      const callCheck = document.createElement('input');
+      callCheck.type = 'checkbox';
+      callCheck.checked = Boolean(order.courierCalled);
+      callLabel.append(callCheck, ' Предварительный звонок клиенту выполнен');
+      nodes.push(callLabel);
+
       let payCheck = null;
       if (order.paymentStatus !== 'Оплачено') {
         const warn = document.createElement('p');
@@ -1111,6 +1165,10 @@
       cancelBtn.textContent = 'Отмена';
 
       this._modalHandler = () => {
+        if (!callCheck.checked) {
+          this._view.showFormError('modal-error', 'Подтвердите выполнение предварительного звонка клиенту.');
+          return;
+        }
         if (payCheck && !payCheck.checked) {
           this._view.showFormError('modal-error', 'Без оплаты выдача неоплаченного заказа невозможна.');
           return;

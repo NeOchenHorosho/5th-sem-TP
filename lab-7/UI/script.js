@@ -123,19 +123,109 @@
 
     renderAll() {
       this.renderUser();
+      if (!this._user) {
+        this.clearProtectedViews();
+        return;
+      }
       this.fillFilters();
-      this.renderOrders(true);
-      this.renderCourierWorkspace(true);
-      this.renderAnalytics();
-      this.renderUsers();
-      if (this._currentOrderId) {
-        this.renderDetail(this._currentOrderId);
+      if (this._user.role === 'Курьер') {
+        this._clearOrdersList();
+        this.renderCourierWorkspace(true);
       } else {
-        const scopedFilter = this._buildOrdersQuery();
-        const first = this._model.getObjs(0, 1, scopedFilter)[0];
-        if (first) {
-          this.renderDetail(first.id);
+        this._clearCourierList();
+        this.renderOrders(true);
+      }
+      if (this._user.role === 'Руководитель') {
+        this.renderAnalytics();
+        this.renderUsers();
+      } else {
+        this._clearAnalyticsAndUsers();
+      }
+      if (this._currentOrderId) {
+        const currentObj = this._model.getObj(this._currentOrderId);
+        if (currentObj && this.canViewOrder(currentObj)) {
+          this.renderDetail(this._currentOrderId);
+        } else {
+          this._currentOrderId = null;
+          this._clearOrderDetailView();
         }
+      } else {
+        this._clearOrderDetailView();
+      }
+    }
+
+    clearProtectedViews() {
+      this._currentOrderId = null;
+      this._editOrderId = null;
+      this._editUserId = null;
+      this._deleteTarget = null;
+      this._fillSelect(this._statusSelect, 'Все статусы', []);
+      this._fillSelect(this._typeSelect, 'Все типы', []);
+      this._clearOrdersList();
+      this._clearCourierList();
+      this._clearOrderDetailView();
+      this._clearAnalyticsAndUsers();
+      const orderNewForm = document.getElementById('order-new-form');
+      if (orderNewForm) orderNewForm.reset();
+      const orderEditForm = document.getElementById('order-edit-form');
+      if (orderEditForm) orderEditForm.reset();
+    }
+
+    _clearOrdersList() {
+      if (this._ordersTable) {
+        this._ordersTable.querySelectorAll('.data-row:not(.data-head)').forEach(row => row.remove());
+        this._ordersTable.hidden = true;
+      }
+      this._ordersShown = 0;
+      if (this._ordersEmpty) this._ordersEmpty.hidden = true;
+      if (this._ordersCount) this._ordersCount.textContent = this._user ? 'Показано 0 из 0' : 'Доступно после авторизации';
+      if (this._ordersLoadMore) this._ordersLoadMore.hidden = true;
+    }
+
+    _clearCourierList() {
+      if (this._courierTable) {
+        this._courierTable.querySelectorAll('.data-row:not(.data-head)').forEach(row => row.remove());
+        this._courierTable.hidden = true;
+      }
+      this._courierShown = 0;
+      if (this._courierEmpty) this._courierEmpty.hidden = true;
+      if (this._courierCount) this._courierCount.textContent = this._user ? 'Показано 0 из 0' : 'Доступно после авторизации';
+      if (this._courierLoadMore) this._courierLoadMore.hidden = true;
+      ['ckpi-available', 'ckpi-mine', 'ckpi-completed', 'ckpi-unpaid'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = '0';
+      });
+    }
+
+    _clearOrderDetailView() {
+      this._detailFields.forEach(field => {
+        field.textContent = '—';
+      });
+      const crumb = document.querySelector('#order-view-crumb');
+      const title = document.querySelector('#order-view-title');
+      const subtitle = document.querySelector('#order-view-subtitle');
+      const historyEl = document.querySelector('#order-history');
+      const panel = document.querySelector('#order-role-panel');
+      if (crumb) crumb.textContent = '—';
+      if (title) title.textContent = 'Карточка отправления';
+      if (subtitle) subtitle.textContent = 'Выберите отправление из списка';
+      if (historyEl) historyEl.replaceChildren();
+      if (panel) panel.hidden = true;
+    }
+
+    _clearAnalyticsAndUsers() {
+      ['metric-arrived', 'metric-sent', 'metric-returned', 'metric-unclaimed'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = '0';
+      });
+      const rev = document.getElementById('analytics-revenue');
+      if (rev) rev.textContent = '';
+      const chart = document.getElementById('analytics-chart');
+      if (chart) chart.replaceChildren();
+      const archiveInfo = document.getElementById('archive-info');
+      if (archiveInfo) archiveInfo.textContent = '';
+      if (this._userTable) {
+        this._userTable.querySelectorAll('.data-row:not(.data-head)').forEach(r => r.remove());
       }
     }
 
@@ -161,12 +251,19 @@
         this._userBox.append(link);
       }
 
-      const canCreateOrder = !role || role === 'Клиент' || role === 'Оператор отделения';
+      const canCreateOrder = role === 'Клиент' || role === 'Оператор отделения';
+      const canViewOrders = role === 'Клиент' || role === 'Оператор отделения' || role === 'Руководитель';
       const isCourier = role === 'Курьер';
       const isManager = role === 'Руководитель';
 
       document.querySelectorAll('[data-nav="order-new"]').forEach(el => {
         el.hidden = !canCreateOrder;
+      });
+      document.querySelectorAll('[data-nav="orders"]').forEach(el => {
+        el.hidden = !canViewOrders;
+        if (el.closest('.main-nav')) {
+          el.textContent = role === 'Клиент' ? 'Мои отправления' : 'Отправления';
+        }
       });
       document.querySelectorAll('[data-nav="courier"]').forEach(el => {
         el.hidden = !isCourier;
@@ -188,78 +285,101 @@
       const ordersSubtitle = document.querySelector('#orders-subtitle');
       if (ordersSubtitle) {
         if (role === 'Клиент') {
-          ordersSubtitle.textContent = 'Ваши отправления: создание заявок, онлайн-оплата и отслеживание статусов.';
-        } else if (role === 'Курьер') {
-          ordersSubtitle.textContent = 'Курьерские отправления: взятие в доставку и отметка результатов вручения.';
+          ordersSubtitle.textContent = 'Ваши исходящие и входящие отправления: создание заявок, онлайн-оплата и отслеживание статусов.';
         } else if (role === 'Оператор отделения') {
-          ordersSubtitle.textContent = 'Рабочий список ОПС: приём, уведомление получателей, выдача, редактирование и аннулирование.';
+          ordersSubtitle.textContent = 'Рабочий список ОПС: приём, уведомление получателей, выдача, редактирование и аннулирование активных заказов.';
         } else if (role === 'Руководитель') {
-          ordersSubtitle.textContent = 'Контроль и аудит всех почтовых отправлений организации.';
+          ordersSubtitle.textContent = 'Режим аудита (только чтение): просмотр всех почтовых отправлений организации.';
         } else {
-          ordersSubtitle.textContent = 'Публичный просмотр и поиск отправлений по трек-номеру.';
+          ordersSubtitle.textContent = 'Авторизуйтесь для просмотра отправлений.';
         }
       }
 
       const guestNote = document.querySelector('#order-new-guest-note');
       if (guestNote) {
-        guestNote.hidden = Boolean(this._user);
+        guestNote.hidden = true;
       }
 
       this._renderHomeRoleState(role);
     }
 
     _renderHomeRoleState(role) {
-      const canCreate = !role || role === 'Клиент' || role === 'Оператор отделения';
+      const isAuthed = Boolean(role);
+      const canCreate = role === 'Клиент' || role === 'Оператор отделения';
+      const canViewOrders = role === 'Клиент' || role === 'Оператор отделения' || role === 'Руководитель';
       const isCourier = role === 'Курьер';
       const isManager = role === 'Руководитель';
+
+      const guestPanel = document.getElementById('home-guest-panel');
+      const cardsWrap = document.getElementById('home-cards');
+      if (guestPanel) guestPanel.hidden = isAuthed;
+      if (cardsWrap) cardsWrap.hidden = !isAuthed;
 
       document.querySelectorAll('#home-cards [data-card]').forEach(card => {
         const key = card.dataset.card;
         if (key === 'order-new') {
           card.hidden = !canCreate;
+        } else if (key === 'orders') {
+          card.hidden = !canViewOrders;
         } else if (key === 'courier') {
           card.hidden = !isCourier;
         } else if (key === 'analytics' || key === 'admin') {
           card.hidden = !isManager;
         } else {
-          card.hidden = false;
+          card.hidden = true;
         }
       });
 
       const heroOrderNew = document.querySelector('[data-home-cta="order-new"]');
+      const heroOrders = document.querySelector('[data-home-cta="orders"]');
       const heroCourier = document.querySelector('[data-home-cta="courier"]');
       const heroAnalytics = document.querySelector('[data-home-cta="analytics"]');
+      const heroAdmin = document.querySelector('[data-home-cta="admin"]');
       const heroLogin = document.querySelector('[data-home-cta="login"]');
       if (heroOrderNew) heroOrderNew.hidden = !canCreate;
+      if (heroOrders) {
+        heroOrders.hidden = !canViewOrders;
+        heroOrders.textContent = role === 'Клиент' ? 'Мои отправления' : 'Список отправлений';
+      }
       if (heroCourier) heroCourier.hidden = !isCourier;
       if (heroAnalytics) heroAnalytics.hidden = !isManager;
-      if (heroLogin) heroLogin.hidden = Boolean(this._user);
+      if (heroAdmin) heroAdmin.hidden = !isManager;
+      if (heroLogin) heroLogin.hidden = isAuthed;
 
       const summary = document.querySelector('#home-role-summary');
       if (summary) {
         if (!this._user) {
-          summary.textContent = 'Оформите заявку онлайн или войдите под ролью Клиента, Курьера, Оператора отделения или Руководителя.';
+          summary.textContent = 'Автоматизированная система учёта и перевозки почтовых отправлений. Войдите в систему, чтобы получить доступ к функциям вашей учётной записи.';
         } else if (role === 'Курьер') {
           summary.textContent = `Активная роль: Курьер (${this._user.name}). Перейдите в маршрутный лист, чтобы получить заказы и отметить доставку.`;
         } else if (role === 'Оператор отделения') {
-          summary.textContent = `Активная роль: Оператор отделения (${this._user.name}). Доступны приём, выдача, SMS-уведомления и редактирование заказов.`;
+          summary.textContent = `Активная роль: Оператор отделения (${this._user.name}). Доступны приём, выдача, SMS-уведомления и редактирование активных заказов.`;
         } else if (role === 'Руководитель') {
-          summary.textContent = `Активная роль: Руководитель (${this._user.name}). Доступны аналитика, 10-летний архив и управление учётными записями.`;
+          summary.textContent = `Активная роль: Руководитель (${this._user.name}). Доступны аналитика, аудит отправлений, 10-летний архив и управление пользователями.`;
         } else {
-          summary.textContent = `Активная роль: Клиент (${this._user.name}). Вы можете оформлять посылки, оплачивать их онлайн и отслеживать статусы.`;
+          summary.textContent = `Активная роль: Клиент (${this._user.name}). Вы можете оформлять посылки, оплачивать их онлайн и отслеживать свои отправления.`;
         }
       }
     }
 
     fillFilters() {
-      const objects = this._model.getAllRaw();
-      const statuses = [...new Set(objects.map(obj => obj.status).filter(Boolean))];
-      const types = [...new Set(objects.map(obj => obj.type).filter(Boolean))];
+      if (!this._user) {
+        this._fillSelect(this._statusSelect, 'Все статусы', []);
+        this._fillSelect(this._typeSelect, 'Все типы', []);
+        return;
+      }
+      const scoped = this._model.getObjs(0, this._model.size(), this._buildOrdersQuery());
+      const statuses = [...new Set(scoped.map(obj => obj.status).filter(Boolean))];
+      const types = [...new Set(scoped.map(obj => obj.type).filter(Boolean))];
       this._fillSelect(this._statusSelect, 'Все статусы', statuses);
       this._fillSelect(this._typeSelect, 'Все типы', types);
     }
 
     renderOrders(resetPagination = true) {
+      if (!this._user || this._user.role === 'Курьер') {
+        this._clearOrdersList();
+        return;
+      }
       if (resetPagination) {
         this._ordersShown = 0;
         this._ordersTable.querySelectorAll('.data-row:not(.data-head)').forEach(row => row.remove());
@@ -290,10 +410,13 @@
       if (!this._user || this._user.role !== 'Курьер') {
         return;
       }
-      const baseCourierFilter = { courierScope: 'all_courier' };
+      const baseCourierFilter = {
+        courierScope: 'all_courier',
+        courierNameFilter: this._user.name
+      };
       const allCourier = this._model.getObjs(0, this._model.size(), baseCourierFilter);
       const activeStatuses = ['Заявка создана', 'В пути', 'Готов к выдаче'];
-      const availableCount = allCourier.filter(o => !o.courierName && activeStatuses.includes(o.status)).length;
+      const availableCount = allCourier.filter(o => this._isCourierAvailable(o)).length;
       const mineCount = allCourier.filter(o => o.courierName === this._user.name && activeStatuses.includes(o.status)).length;
       const completedCount = allCourier.filter(
         o => o.courierName === this._user.name && (o.status === 'Доставлено' || o.status === 'Возврат отправителю')
@@ -346,13 +469,20 @@
 
     renderDetail(id) {
       const obj = this._model.getObj(id);
-      if (!obj) {
+      if (!obj || !this.canViewOrder(obj)) {
         return false;
       }
       this._currentOrderId = id;
       this._detailFields.forEach(field => {
         field.textContent = this._detailText(field.dataset.field, obj);
       });
+
+      const isCourier = this._user && this._user.role === 'Курьер';
+      const crumbParent = document.querySelector('#order-view-crumb-parent');
+      if (crumbParent) {
+        crumbParent.href = isCourier ? '#courier' : '#orders';
+        crumbParent.textContent = isCourier ? 'Маршрутный лист' : (this._user.role === 'Клиент' ? 'Мои отправления' : 'Отправления');
+      }
 
       const trackNumber = obj.trackNumber || obj.id;
       const crumb = document.querySelector('#order-view-crumb');
@@ -368,12 +498,14 @@
         subtitle.append(badge);
       }
 
+      const backOrdersLink = document.querySelector('#order-view-back-orders');
       const editLink = document.querySelector('#order-view-actions [data-order-action="edit"]');
       const delLink = document.querySelector('#order-view-actions [data-order-action="delete"]');
       const courierBackLink = document.querySelector('#order-view-actions [data-order-action="back-courier"]');
+      if (backOrdersLink) backOrdersLink.hidden = isCourier;
       if (editLink) editLink.hidden = !this.canEditOrder(obj);
       if (delLink) delLink.hidden = !this.canDeleteOrder(obj);
-      if (courierBackLink) courierBackLink.hidden = !(this._user && this._user.role === 'Курьер');
+      if (courierBackLink) courierBackLink.hidden = !isCourier;
 
       this._renderOrderRolePanel(obj);
 
@@ -423,9 +555,13 @@
           desc.textContent = 'Данное отправление передаётся и выдаётся только в отделении связи.';
         } else if (isFinished) {
           desc.textContent = `Работа по заказу завершена (${obj.status}).`;
-        } else if (!obj.courierName) {
-          desc.textContent = 'Заказ свободен для взятия в маршрутный лист курьера.';
+        } else if (this._isCourierAvailable(obj)) {
+          desc.textContent = obj.handoverMethod === 'Вызвать курьера' && obj.status === 'Заявка создана'
+            ? 'Заказ ожидает забора курьером у отправителя.'
+            : 'Заказ готов к взятию в маршрутный лист курьера для доставки адресату.';
           buttons.push(this._makeActionBtn('Получить заказ', 'courier-claim', obj.id, 'btn btn-primary btn-sm'));
+        } else if (!obj.courierName) {
+          desc.textContent = 'Отправление ещё не сдано отправителем в отделение связи.';
         } else if (obj.courierName === this._user.name) {
           desc.textContent = 'Заказ закреплён за вами. Выполните шаги регламента доставки:';
           if (!obj.courierCalled) {
@@ -438,26 +574,36 @@
           buttons.push(this._makeActionBtn('Адресат отсутствует', 'courier-fail', obj.id, 'btn btn-secondary btn-sm'));
           buttons.push(this._makeActionBtn('Отказ / Возврат', 'courier-return', obj.id, 'btn btn-danger btn-sm'));
         } else {
-          desc.textContent = `Заказ уже закреплён за другим курьером: ${obj.courierName}.`;
+          desc.textContent = `Заказ закреплён за другим курьером: ${obj.courierName}.`;
         }
       } else if (role === 'Оператор отделения') {
         title.textContent = 'Панель оператора ОПС';
         if (obj.status === 'Заявка создана') {
-          desc.textContent = 'Отправление ожидает приёма и регистрации отправки в отделении.';
+          desc.textContent = obj.handoverMethod === 'Вызвать курьера'
+            ? 'Заказан вызов курьера, либо вы можете принять посылку в отделении, если клиент принёс её самостоятельно.'
+            : 'Отправление ожидает приёма и регистрации отправки в отделении.';
           buttons.push(this._makeActionBtn('Принять в отделении (В путь)', 'operator-accept', obj.id, 'btn btn-primary btn-sm'));
         } else if (obj.status === 'В пути') {
           desc.textContent = 'Отправление находится в пути. Зафиксируйте прибытие в отделение назначения.';
           buttons.push(this._makeActionBtn('Прибыло в ОПС (отправить SMS)', 'operator-arrived', obj.id, 'btn btn-primary btn-sm'));
         } else if (obj.status === 'Готов к выдаче') {
-          desc.textContent = 'Отправление готово к выдаче в отделении или возврату по истечении срока хранения.';
+          desc.textContent = obj.deliveryMethod === 'Курьером до двери'
+            ? 'Отправление ожидает доставки курьером либо может быть выдано в ОПС по обращению адресата.'
+            : 'Отправление готово к выдаче в отделении или возврату по истечении срока хранения.';
           buttons.push(this._makeActionBtn('Выдать получателю', 'operator-issue', obj.id, 'btn btn-primary btn-sm'));
           buttons.push(this._makeActionBtn('Оформить возврат (невостребовано)', 'operator-return', obj.id, 'btn btn-danger btn-sm'));
         } else {
-          desc.textContent = `Текущий статус отправления: «${obj.status}».`;
+          desc.textContent = `Отправление завершено («${obj.status}») и переведено в архив (редактирование и удаление запрещены).`;
         }
       } else if (role === 'Клиент') {
         title.textContent = 'Действия клиента';
-        if (obj.paymentMethod === 'Банковский перевод онлайн' && obj.paymentStatus !== 'Оплачено' && obj.status !== 'Возврат отправителю') {
+        if (
+          this._isClientOwner(obj) &&
+          obj.paymentMethod === 'Банковский перевод онлайн' &&
+          obj.paymentStatus !== 'Оплачено' &&
+          obj.status !== 'Возврат отправителю' &&
+          obj.status !== 'Доставлено'
+        ) {
           desc.textContent = 'Заявка ожидает подтверждения онлайн-оплаты банковским переводом.';
           buttons.push(this._makeActionBtn('Оплатить онлайн', 'client-pay', obj.id, 'btn btn-primary btn-sm'));
         } else if (obj.status === 'Заявка создана' && this.canEditOrder(obj)) {
@@ -756,8 +902,16 @@
       document.getElementById('error-title').textContent = title;
       document.getElementById('error-message').textContent = message;
       const loginLink = document.getElementById('error-login-link');
+      const ordersLink = document.getElementById('error-orders-link');
+      const courierLink = document.getElementById('error-courier-link');
       if (loginLink) {
         loginLink.hidden = !showLogin;
+      }
+      if (ordersLink) {
+        ordersLink.hidden = !this._user || this._user.role === 'Курьер';
+      }
+      if (courierLink) {
+        courierLink.hidden = !this._user || this._user.role !== 'Курьер';
       }
       this.showScreen('error');
     }
@@ -841,9 +995,24 @@
       return svg;
     }
 
+    canViewOrder(obj) {
+      if (!this._user || !obj) return false;
+      const role = this._user.role;
+      if (role === 'Оператор отделения' || role === 'Руководитель') return true;
+      if (role === 'Клиент') {
+        return this._isClientOwner(obj) || this._isClientRecipient(obj);
+      }
+      if (role === 'Курьер') {
+        return this._isCourierAvailable(obj) || obj.courierName === this._user.name;
+      }
+      return false;
+    }
+
     canEditOrder(obj) {
       if (!this._user || !obj) return false;
-      if (this._user.role === 'Оператор отделения') return true;
+      if (this._user.role === 'Оператор отделения') {
+        return obj.status !== 'Доставлено' && obj.status !== 'Возврат отправителю';
+      }
       if (this._user.role === 'Клиент') {
         const isOwner = this._isClientOwner(obj);
         return isOwner && obj.status === 'Заявка создана';
@@ -853,11 +1022,21 @@
 
     canDeleteOrder(obj) {
       if (!this._user || !obj) return false;
-      if (this._user.role === 'Оператор отделения') return true;
+      if (this._user.role === 'Оператор отделения') {
+        return obj.status !== 'Доставлено' && obj.status !== 'Возврат отправителю';
+      }
       if (this._user.role === 'Клиент') {
         return this._isClientOwner(obj) && obj.status === 'Заявка создана';
       }
       return false;
+    }
+
+    _isCourierAvailable(obj) {
+      if (!obj || obj.courierName) return false;
+      return (
+        (obj.handoverMethod === 'Вызвать курьера' && obj.status === 'Заявка создана') ||
+        (obj.deliveryMethod === 'Курьером до двери' && (obj.status === 'В пути' || obj.status === 'Готов к выдаче'))
+      );
     }
 
     _isClientOwner(obj) {
@@ -868,6 +1047,16 @@
         String(obj.author || '').trim().toLowerCase() === uName ||
         String(obj.senderName || '').trim().toLowerCase() === uName ||
         (uEmail && String(obj.senderEmail || '').trim().toLowerCase() === uEmail)
+      );
+    }
+
+    _isClientRecipient(obj) {
+      if (!this._user) return false;
+      const uName = String(this._user.name || '').trim().toLowerCase();
+      const uEmail = String(this._user.email || '').trim().toLowerCase();
+      return (
+        String(obj.recipientName || '').trim().toLowerCase() === uName ||
+        (uEmail && String(obj.recipientEmail || '').trim().toLowerCase() === uEmail)
       );
     }
 
@@ -890,6 +1079,13 @@
       const track = document.createElement('span');
       track.dataset.label = 'Трек-номер';
       track.textContent = obj.trackNumber || obj.id;
+      const role = this._user ? this._user.role : null;
+      if (role === 'Клиент') {
+        const dir = document.createElement('small');
+        dir.className = 'muted';
+        dir.textContent = this._isClientOwner(obj) ? 'Исходящее' : 'Входящее';
+        track.append(dir);
+      }
 
       const recipient = document.createElement('span');
       recipient.dataset.label = 'Получатель';
@@ -923,9 +1119,14 @@
       actions.className = 'row-actions';
       actions.append(this._makeLinkBtn('Открыть', 'open', obj.id));
 
-      const role = this._user ? this._user.role : null;
       if (role === 'Клиент') {
-        if (obj.paymentMethod === 'Банковский перевод онлайн' && obj.paymentStatus !== 'Оплачено' && obj.status !== 'Возврат отправителю') {
+        if (
+          this._isClientOwner(obj) &&
+          obj.paymentMethod === 'Банковский перевод онлайн' &&
+          obj.paymentStatus !== 'Оплачено' &&
+          obj.status !== 'Возврат отправителю' &&
+          obj.status !== 'Доставлено'
+        ) {
           actions.append(this._makeLinkBtn('Оплатить', 'client-pay', obj.id));
         }
         if (this.canEditOrder(obj)) {
@@ -942,14 +1143,16 @@
         } else if (obj.status === 'Готов к выдаче') {
           actions.append(this._makeLinkBtn('Выдать', 'operator-issue', obj.id));
         }
-        actions.append(
-          this._makeLinkBtn('Изменить', 'edit', obj.id),
-          this._makeLinkBtn('Удалить', 'remove', obj.id, true)
-        );
+        if (this.canEditOrder(obj)) {
+          actions.append(this._makeLinkBtn('Изменить', 'edit', obj.id));
+        }
+        if (this.canDeleteOrder(obj)) {
+          actions.append(this._makeLinkBtn('Удалить', 'remove', obj.id, true));
+        }
       } else if (role === 'Курьер') {
         const isFinished = obj.status === 'Доставлено' || obj.status === 'Возврат отправителю';
         if (!isFinished) {
-          if (!obj.courierName) {
+          if (this._isCourierAvailable(obj)) {
             actions.append(this._makeLinkBtn('Получить заказ', 'courier-claim', obj.id));
           } else if (obj.courierName === this._user.name) {
             actions.append(this._makeLinkBtn('Доставлено', 'courier-deliver', obj.id));
@@ -969,6 +1172,13 @@
       const track = document.createElement('span');
       track.dataset.label = 'Трек-номер';
       track.textContent = obj.trackNumber || obj.id;
+      const role = this._user ? this._user.role : null;
+      if (role === 'Клиент') {
+        const dir = document.createElement('small');
+        dir.className = 'muted';
+        dir.textContent = this._isClientOwner(obj) ? 'Исходящее' : 'Входящее';
+        track.append(dir);
+      }
       const methodNote = document.createElement('small');
       methodNote.className = 'muted';
       methodNote.textContent = obj.handoverMethod === 'Вызвать курьера' ? 'Забор / доставка' : 'Доставка до двери';
@@ -1013,7 +1223,7 @@
 
       const isFinished = obj.status === 'Доставлено' || obj.status === 'Возврат отправителю';
       if (!isFinished) {
-        if (!obj.courierName) {
+        if (this._isCourierAvailable(obj)) {
           actions.append(this._makeLinkBtn('Получить заказ', 'courier-claim', obj.id));
         } else if (obj.courierName === this._user.name) {
           if (!obj.courierCalled) {

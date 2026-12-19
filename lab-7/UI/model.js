@@ -1,8 +1,8 @@
 (function (global) {
   'use strict';
 
-  const ORDERS_STORAGE_KEY = 'ais_post_orders_v2';
-  const USERS_STORAGE_KEY = 'ais_post_users_v2';
+  const ORDERS_STORAGE_KEY = 'ais_post_orders_v3';
+  const USERS_STORAGE_KEY = 'ais_post_users_v3';
 
   const DEFAULT_ORDERS = [
     {
@@ -751,7 +751,7 @@
       id: '23',
       description: 'Экспресс-доставка спортивного инвентаря',
       createdAt: new Date('2026-11-09T11:00:00'),
-      author: 'Иванов Иван Иванович',
+      author: 'Ясинский Кирилл',
       trackNumber: 'RB100000023BY',
       type: 'Экспресс-отправление',
       status: 'В пути',
@@ -851,7 +851,7 @@
       id: '26',
       description: 'Бандероль с печатной продукцией',
       createdAt: new Date('2026-11-18T10:05:00'),
-      author: 'Иванов Иван Иванович',
+      author: 'Ясинский Кирилл',
       trackNumber: 'RB100000026BY',
       type: 'Бандероль',
       status: 'Доставлено',
@@ -886,7 +886,7 @@
       id: '27',
       description: 'Посылка с кофе и чаем из магазина',
       createdAt: new Date('2026-11-21T15:10:00'),
-      author: 'Иванов Иван Иванович',
+      author: 'Ясинский Кирилл',
       trackNumber: 'RB100000027BY',
       type: 'Посылка',
       status: 'Готов к выдаче',
@@ -1534,8 +1534,14 @@
           }
           const cName = String(filters.courierNameFilter || '').trim();
           const activeStatuses = ['Заявка создана', 'В пути', 'Готов к выдаче'];
+          const isAvailableForCourier =
+            !obj.courierName &&
+            (
+              (obj.handoverMethod === 'Вызвать курьера' && obj.status === 'Заявка создана') ||
+              (obj.deliveryMethod === 'Курьером до двери' && (obj.status === 'В пути' || obj.status === 'Готов к выдаче'))
+            );
           if (filters.courierScope === 'available') {
-            if (obj.courierName || !activeStatuses.includes(obj.status)) {
+            if (!isAvailableForCourier) {
               return false;
             }
           } else if (filters.courierScope === 'mine') {
@@ -1544,6 +1550,10 @@
             }
           } else if (filters.courierScope === 'completed') {
             if (obj.courierName !== cName || (obj.status !== 'Доставлено' && obj.status !== 'Возврат отправителю')) {
+              return false;
+            }
+          } else if (filters.courierScope === 'all_courier') {
+            if (!isAvailableForCourier && obj.courierName !== cName) {
               return false;
             }
           }
@@ -1657,7 +1667,7 @@
       return found ? { ...found } : null;
     }
 
-    authenticate(login, password, selectedRole) {
+    authenticate(login, password) {
       const cleanLogin = String(login || '').trim().toLowerCase();
       const cleanPhone = normalizePhone(login);
       const user = this._users.find(u => {
@@ -1670,12 +1680,6 @@
       }
       if (user.status === 'Заблокирован') {
         return { ok: false, error: 'Учётная запись заблокирована. Обратитесь к руководителю.' };
-      }
-      if (selectedRole && user.role !== selectedRole) {
-        return {
-          ok: false,
-          error: `Учётная запись принадлежит роли «${user.role}». Выберите соответствующую роль.`
-        };
       }
       return { ok: true, user: { ...user } };
     }

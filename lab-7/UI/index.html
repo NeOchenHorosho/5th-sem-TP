@@ -21,9 +21,9 @@
       <nav class="main-nav" aria-label="Основное меню">
         <ul>
           <li><a href="#home" data-nav="home">Главная</a></li>
-          <li><a href="#order-new" data-nav="order-new">Оформить отправление</a></li>
-          <li><a href="#orders" data-nav="orders">Отправления</a></li>
-          <li><a href="#courier" data-nav="courier" hidden>Доставка (Курьер)</a></li>
+          <li><a href="#order-new" data-nav="order-new" hidden>Оформить отправление</a></li>
+          <li><a href="#orders" data-nav="orders" hidden>Отправления</a></li>
+          <li><a href="#courier" data-nav="courier" hidden>Маршрутный лист</a></li>
           <li><a href="#analytics" data-nav="analytics" hidden>Аналитика</a></li>
           <li><a href="#admin" data-nav="admin" hidden>Пользователи</a></li>
         </ul>
@@ -40,24 +40,31 @@
       <div class="hero">
         <p class="hero-kicker">Вариант 36 · АИС «Почта»</p>
         <h1 id="home-title">Портал почтовых отправлений</h1>
-        <p id="home-role-summary">Оформите заявку онлайн, отследите посылку по трек-номеру, управляйте курьерской доставкой и формируйте отчёты по корреспонденции.</p>
+        <p id="home-role-summary">Автоматизированная система учёта и перевозки почтовых отправлений. Войдите в систему, чтобы получить доступ к функциям вашей учётной записи.</p>
         <div class="hero-actions" id="home-hero-actions">
-          <a class="btn btn-primary" href="#order-new" data-home-cta="order-new">Оформить отправление</a>
-          <a class="btn btn-secondary" href="#orders" data-home-cta="orders">Найти отправление</a>
+          <a class="btn btn-primary" href="#login" data-home-cta="login">Войти в систему</a>
+          <a class="btn btn-primary" href="#order-new" data-home-cta="order-new" hidden>Оформить отправление</a>
+          <a class="btn btn-secondary" href="#orders" data-home-cta="orders" hidden>Список отправлений</a>
           <a class="btn btn-primary" href="#courier" data-home-cta="courier" hidden>Маршрутный лист курьера</a>
           <a class="btn btn-primary" href="#analytics" data-home-cta="analytics" hidden>Открыть аналитику</a>
-          <a class="btn btn-secondary" href="#login" data-home-cta="login">Войти в аккаунт</a>
+          <a class="btn btn-secondary" href="#admin" data-home-cta="admin" hidden>Пользователи</a>
         </div>
       </div>
 
-      <div class="cards" id="home-cards">
-        <article class="card" data-card="order-new">
+      <section id="home-guest-panel" class="panel" aria-labelledby="guest-access-title">
+        <h2 id="guest-access-title">Доступ ограничен</h2>
+        <p class="muted">Информация о перевозках, отправлениях, адресах и финансовых операциях закрыта для неавторизованных пользователей. После входа по логину и паролю система автоматически определит вашу роль и откроет соответствующие разделы.</p>
+        <a class="btn btn-primary btn-sm" href="#login">Перейти ко входу →</a>
+      </section>
+
+      <div class="cards" id="home-cards" hidden>
+        <article class="card" data-card="order-new" hidden>
           <h2>Оформить заявку</h2>
           <p class="muted">Электронная форма с автоматическим расчётом стоимости и присвоением трек-номера.</p>
           <a class="card-link" href="#order-new">Перейти к форме →</a>
         </article>
-        <article class="card" data-card="orders">
-          <h2>Отследить отправление</h2>
+        <article class="card" data-card="orders" hidden>
+          <h2>Отправления</h2>
           <p class="muted">Поиск по трек-номеру, фильтры по статусу, типу и дате, сортировка и постраничная загрузка.</p>
           <a class="card-link" href="#orders">Открыть список →</a>
         </article>
@@ -79,13 +86,13 @@
       </div>
 
       <section class="panel" aria-labelledby="map-title">
-        <h2 id="map-title">Возможности ролей и навигация</h2>
-        <p class="muted">Доступные разделы и действия зависят от авторизованной роли в системе. Все изменения сохраняются в <code>localStorage</code>.</p>
+        <h2 id="map-title">Роли в системе</h2>
+        <p class="muted">Каждая учётная запись имеет строго определённые права. Роль определяется автоматически при входе.</p>
         <ul class="screen-map">
-          <li><strong>Клиент</strong> — оформление заявок, онлайн-оплата, просмотр своих отправлений, редактирование и отмена новых заявок.</li>
-          <li><strong>Курьер</strong> — <a href="#courier">маршрутный лист</a>: получение свободных курьерских заказов, звонок клиенту, оплата через переносную кассу (mPOS) и отметка доставки.</li>
-          <li><strong>Оператор отделения</strong> — приём отправлений в ОПС, отправка SMS-уведомлений о прибытии, выдача, редактирование и аннулирование заказов.</li>
-          <li><strong>Руководитель</strong> — <a href="#analytics">аналитический отчёт</a> по 4 метрикам с экспортом в PDF/Excel, регламентная очистка 10-летнего архива и <a href="#admin">управление пользователями</a>.</li>
+          <li><strong>Клиент</strong> — оформление заявок, онлайн-оплата, просмотр своих отправлений, редактирование и отмена только новых заявок.</li>
+          <li><strong>Курьер</strong> — маршрутный лист: получение свободных курьерских заказов, предварительный звонок клиенту, оплата через переносную кассу (mPOS) и отметка доставки.</li>
+          <li><strong>Оператор отделения</strong> — приём отправлений в ОПС, отправка SMS о прибытии, выдача, редактирование и аннулирование активных заказов.</li>
+          <li><strong>Руководитель</strong> — аудит отправлений (только чтение), аналитический отчёт за период с экспортом в PDF/Excel, очистка 10-летнего архива и управление пользователями.</li>
         </ul>
       </section>
     </section>
@@ -94,7 +101,7 @@
       <div class="auth-wrap">
         <form id="login-form" class="card auth-card" aria-labelledby="login-title" novalidate>
           <h1 id="login-title">Вход в систему</h1>
-          <p class="muted">Доступ для клиентов и сотрудников организации.</p>
+          <p class="muted">Введите e-mail (или телефон) и пароль — система автоматически определит вашу роль.</p>
 
           <div id="login-error" class="form-alert" role="alert" hidden></div>
 
@@ -108,16 +115,6 @@
             <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="••••••••" required>
           </div>
 
-          <div class="field">
-            <label for="login-role">Роль</label>
-            <select id="login-role" name="role">
-              <option value="Клиент">Клиент</option>
-              <option value="Оператор отделения">Оператор отделения</option>
-              <option value="Курьер">Курьер</option>
-              <option value="Руководитель">Руководитель</option>
-            </select>
-          </div>
-
           <label class="radio"><input id="login-remember" type="checkbox" checked> Запомнить меня на этом устройстве</label>
 
           <div class="form-actions">
@@ -126,17 +123,17 @@
           </div>
 
           <div class="demo-accounts">
-            <p class="small muted"><strong>Тестовые учётные записи</strong> (нажмите, чтобы подставить данные в форму):</p>
+            <p class="small muted"><strong>Тестовые учётные записи</strong> (нажмите, чтобы подставить логин и пароль):</p>
             <div class="demo-grid" id="demo-accounts-grid">
-              <button type="button" class="btn btn-sm" data-demo-login="ivanov@example.by" data-demo-pass="client123" data-demo-role="Клиент">Клиент (Иванов)</button>
-              <button type="button" class="btn btn-sm" data-demo-login="novikov@proton.by" data-demo-pass="courier123" data-demo-role="Курьер">Курьер (Новиков)</button>
-              <button type="button" class="btn btn-sm" data-demo-login="yasinsky@proton.by" data-demo-pass="operator123" data-demo-role="Оператор отделения">Оператор (Ясинский)</button>
-              <button type="button" class="btn btn-sm" data-demo-login="sokolovsky@proton.by" data-demo-pass="manager123" data-demo-role="Руководитель">Руководитель (Соколовский)</button>
+              <button type="button" class="btn btn-sm" data-demo-login="ivanov@example.by" data-demo-pass="client123">Клиент (Иванов)</button>
+              <button type="button" class="btn btn-sm" data-demo-login="novikov@proton.by" data-demo-pass="courier123">Курьер (Новиков)</button>
+              <button type="button" class="btn btn-sm" data-demo-login="yasinsky@proton.by" data-demo-pass="operator123">Оператор (Ясинский)</button>
+              <button type="button" class="btn btn-sm" data-demo-login="sokolovsky@proton.by" data-demo-pass="manager123">Руководитель (Соколовский)</button>
             </div>
           </div>
         </form>
 
-        <p class="muted small">Нет учётной записи? <a href="#order-new">Оформите заявку как гость</a> — регистрация не требуется.</p>
+        <p class="muted small">Нет учётной записи? Обратитесь к руководителю организации для создания профиля.</p>
       </div>
     </section>
 
@@ -364,9 +361,8 @@
       <div class="page-head">
         <div>
           <h1 id="courier-title">Рабочее место курьера</h1>
-          <p>Получение курьерских заказов в маршрутный лист, предварительный звонок, оплата по кассе и отметка вручения.</p>
+          <p>Получение доступных курьерских заказов, предварительный звонок, оплата по кассе и отметка вручения.</p>
         </div>
-        <a class="btn btn-secondary btn-sm" href="#orders">Общий список</a>
       </div>
 
       <div id="courier-kpis" class="metrics">
@@ -397,7 +393,7 @@
         <button class="btn btn-sm is-active" type="button" data-courier-tab="available">Доступные заказы</button>
         <button class="btn btn-sm" type="button" data-courier-tab="mine">Мой маршрут</button>
         <button class="btn btn-sm" type="button" data-courier-tab="completed">Завершённые</button>
-        <button class="btn btn-sm" type="button" data-courier-tab="all_courier">Все курьерские</button>
+        <button class="btn btn-sm" type="button" data-courier-tab="all_courier">Доступные и мои</button>
       </div>
 
       <form id="courier-filter-form" class="filters" aria-label="Поиск в маршрутном листе">
@@ -437,7 +433,7 @@
     <section id="order-view" class="screen" aria-labelledby="order-view-title">
       <nav class="breadcrumbs" aria-label="Хлебные крошки">
         <a href="#home">Главная</a> <span>/</span>
-        <a href="#orders">Отправления</a> <span>/</span>
+        <a id="order-view-crumb-parent" href="#orders">Отправления</a> <span>/</span>
         <span id="order-view-crumb">—</span>
       </nav>
 
@@ -447,7 +443,7 @@
           <p id="order-view-subtitle">Данные загружаются из модели</p>
         </div>
         <div class="page-actions" id="order-view-actions">
-          <a class="btn btn-secondary btn-sm" href="#orders">← К списку</a>
+          <a id="order-view-back-orders" class="btn btn-secondary btn-sm" href="#orders">← К списку</a>
           <a class="btn btn-secondary btn-sm" href="#courier" data-order-action="back-courier" hidden>← К маршруту</a>
           <button class="btn btn-secondary btn-sm" type="button" data-order-action="receipt">Квитанция / QR</button>
           <a class="btn btn-secondary btn-sm" href="#order-edit" data-order-action="edit">Редактировать</a>
@@ -790,7 +786,8 @@
         <p id="error-message" class="muted">Возможно, адрес указан неверно или запись была удалена. Проверьте ссылку и попробуйте снова.</p>
         <div id="error-actions" class="form-actions">
           <a class="btn btn-primary" href="#home">На главную</a>
-          <a class="btn btn-secondary" href="#orders">К списку отправлений</a>
+          <a id="error-orders-link" class="btn btn-secondary" href="#orders" hidden>К списку отправлений</a>
+          <a id="error-courier-link" class="btn btn-secondary" href="#courier" hidden>К маршрутному листу</a>
           <a class="btn btn-secondary" href="#login" id="error-login-link" hidden>Войти в систему</a>
         </div>
       </div>
@@ -821,8 +818,8 @@
       <nav aria-label="Ссылки в подвале">
         <ul class="footer-links">
           <li><a href="#home">Главная</a></li>
-          <li><a href="#orders">Отправления</a></li>
-          <li><a href="#courier" data-nav="courier" hidden>Доставка (Курьер)</a></li>
+          <li><a href="#orders" data-nav="orders" hidden>Отправления</a></li>
+          <li><a href="#courier" data-nav="courier" hidden>Маршрутный лист</a></li>
           <li><a href="#analytics" data-nav="analytics" hidden>Аналитика</a></li>
           <li><a href="#login" data-footer-auth>Вход</a></li>
           <li><a href="#error">Пример ошибки 404</a></li>
